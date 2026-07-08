@@ -6,20 +6,21 @@ using OpenAI's CLIP model with tailored categories and attributes.
 """
 
 import argparse
-import pickle
+import json
 import logging
-import time
 import os
+import pickle
 import sys
+import time
 import traceback
+from io import BytesIO
+
+import faiss
 import numpy as np
+import pandas as pd
+import requests
 import torch
 from PIL import Image
-import requests
-from io import BytesIO
-import faiss
-import json
-import pandas as pd
 
 # Configure logging
 logging.basicConfig(
@@ -41,7 +42,7 @@ class PlaceImageAnalyzer:
         # Dynamically import to avoid loading until needed
         try:
             # Import specific version to avoid compatibility issues
-            from transformers import CLIPProcessor, CLIPModel, CLIPTokenizer, CLIPImageProcessor
+            from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizer
             
             # Load model
             self.model = CLIPModel.from_pretrained(
@@ -524,11 +525,11 @@ class PlaceImageAnalyzer:
         
         try:
             # Search FAISS index
-            D, I = self.index.search(image_features, k+1)  # +1 because the image itself will be included
-            
+            distances, indices = self.index.search(image_features, k+1)  # +1 because the image itself will be included
+
             # Remove the query image from results
             results = []
-            for i, distance in zip(I[0], D[0]):
+            for i, distance in zip(indices[0], distances[0]):
                 if i < len(self.result_data["urls"]):
                     similar_url = self.result_data["urls"][i]
                     

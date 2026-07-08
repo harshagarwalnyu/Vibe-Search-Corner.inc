@@ -3,10 +3,10 @@
 Run script for the Vibe Search RAG application
 Handles setup, dependency checking, and server startup
 """
-import os
-import sys
-import subprocess
 import argparse
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 # Default configuration
