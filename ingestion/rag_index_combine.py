@@ -3,12 +3,13 @@ Enhanced RAG indexing - Step 3: Combine Text + Image Embeddings with weighting
 Creates a FAISS index from combined text and visual embeddings with configurable weights
 """
 
-import os
-import numpy as np
-import pickle
-import faiss
 import argparse
 import logging
+import os
+import pickle
+
+import faiss
+import numpy as np
 
 # Configure logging
 logging.basicConfig(

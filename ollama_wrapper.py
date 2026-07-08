@@ -2,12 +2,13 @@
 Wrapper for Ollama API integration for Vibe Search
 Provides a simple client for using Ollama models for query expansion and explanation
 """
-import requests
 import json
-import time
 import logging
-from typing import List, Dict, Optional, Union
+import time
 from functools import lru_cache
+from typing import Dict, List
+
+import requests
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)

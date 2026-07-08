@@ -3,15 +3,15 @@ RAG indexing - Step 2: Generate Image Embeddings
 Enhanced version that uses place_image_analyzer.py for CLIP embeddings
 """
 
-import os
-import pandas as pd
-import numpy as np
-import pickle
 import argparse
-from tqdm import tqdm
-import torch
 import logging
+import os
+import pickle
 import sys
+
+import numpy as np
+import pandas as pd
+from tqdm import tqdm
 
 # Import from the PlaceImageAnalyzer class
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

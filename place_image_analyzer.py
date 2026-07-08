@@ -6,20 +6,21 @@ using OpenAI's CLIP model with tailored categories and attributes.
 """
 
 import argparse
-import pickle
+import json
 import logging
-import time
 import os
+import pickle
 import sys
+import time
 import traceback
+from io import BytesIO
+
+import faiss
 import numpy as np
+import pandas as pd
+import requests
 import torch
 from PIL import Image
-import requests
-from io import BytesIO
-import faiss
-import json
-import pandas as pd
 
 # Configure logging
 logging.basicConfig(
@@ -41,7 +42,7 @@ class PlaceImageAnalyzer:
         # Dynamically import to avoid loading until needed
         try:
             # Import specific version to avoid compatibility issues
-            from transformers import CLIPProcessor, CLIPModel, CLIPTokenizer, CLIPImageProcessor
+            from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizer
             
             # Load model
             self.model = CLIPModel.from_pretrained(

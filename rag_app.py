@@ -2,21 +2,21 @@
 Advanced RAG-based Vibe Search Application
 Implements a true Retrieval Augmented Generation system for finding places based on vibes
 """
+import logging
 import os
 import pickle
+import time
+from typing import Dict, List, Optional
+
 import faiss
 import numpy as np
-import time
-import logging
-from typing import List, Dict, Optional
-from functools import lru_cache
 from dotenv import load_dotenv
 
 # FastAPI imports
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 # AI and embedding imports
@@ -183,25 +183,25 @@ def get_explanation(query: str, place: Dict) -> str:
     
     # Check for vibe matches
     elif "date" in query_lower and any(tag in ['date_night', 'romantic', 'intimate'] for tag in vibe_tags):
-        explanation = f"Romantic spot perfect for a date night"
+        explanation = "Romantic spot perfect for a date night"
     elif "work" in query_lower and any(tag in ['work_friendly', 'quiet', 'spacious'] for tag in vibe_tags):
-        explanation = f"Great place to work with good atmosphere"
+        explanation = "Great place to work with good atmosphere"
     elif "sunny" in query_lower and any(tag in ['outdoor_vibes', 'patio'] for tag in vibe_tags):
-        explanation = f"Offers excellent outdoor space for sunny days"
+        explanation = "Offers excellent outdoor space for sunny days"
     elif "cozy" in query_lower and any(tag in ['quiet_relaxing', 'cozy'] for tag in vibe_tags):
-        explanation = f"Cozy atmosphere perfect for relaxing"
+        explanation = "Cozy atmosphere perfect for relaxing"
     elif "unique" in query_lower and any(tag in ['unique_special', 'special'] for tag in vibe_tags):
-        explanation = f"Unique, special place with distinctive character"
+        explanation = "Unique, special place with distinctive character"
     elif "dancing" in query_lower and any(tag in ['dancing_music', 'nightlife'] for tag in vibe_tags):
-        explanation = f"Great spot for dancing and nightlife"
+        explanation = "Great spot for dancing and nightlife"
     elif "drinks" in query_lower and any(tag in ['drinks_focus', 'bar'] for tag in vibe_tags):
-        explanation = f"Known for their excellent drink options"
+        explanation = "Known for their excellent drink options"
     elif "coffee" in query_lower and any(tag in ['coffee_tea', 'cafe'] for tag in vibe_tags):
-        explanation = f"Popular cafe with great coffee options"
+        explanation = "Popular cafe with great coffee options"
     elif "cheap" in query_lower and any(tag in ['budget_friendly', 'affordable'] for tag in vibe_tags):
-        explanation = f"Budget-friendly place that won't break the bank"
+        explanation = "Budget-friendly place that won't break the bank"
     elif "group" in query_lower and any(tag in ['group_hangout', 'social'] for tag in vibe_tags):
-        explanation = f"Great for groups and social gatherings"
+        explanation = "Great for groups and social gatherings"
     
     return explanation
 
