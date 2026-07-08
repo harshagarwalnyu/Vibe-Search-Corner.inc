@@ -525,11 +525,11 @@ class PlaceImageAnalyzer:
         
         try:
             # Search FAISS index
-            D, I = self.index.search(image_features, k+1)  # +1 because the image itself will be included
-            
+            distances, indices = self.index.search(image_features, k+1)  # +1 because the image itself will be included
+
             # Remove the query image from results
             results = []
-            for i, distance in zip(I[0], D[0]):
+            for i, distance in zip(indices[0], distances[0]):
                 if i < len(self.result_data["urls"]):
                     similar_url = self.result_data["urls"][i]
                     

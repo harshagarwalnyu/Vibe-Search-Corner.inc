@@ -168,7 +168,6 @@ def expand_query(query: str) -> str:
 def get_explanation(query: str, place: Dict) -> str:
     """Generate an explanation for why a place matches the query"""
     vibe_tags = place.get('vibe_tags', [])
-    name = place.get('name', '')
     neighborhood = place.get('neighborhood', '')
     
     # Default explanation
@@ -283,11 +282,11 @@ def search_places(query: str, limit: int = 20, neighborhood_filter: Optional[str
         
         # Search the index
         search_limit = min(limit * 4, len(metadata))  # Get more for filtering
-        D, I = index.search(query_embedding, search_limit)
-        
+        distances, indices = index.search(query_embedding, search_limit)
+
         # Process results
         results = []
-        for score, idx in zip(D[0], I[0]):
+        for score, idx in zip(distances[0], indices[0]):
             if time.time() - start_time > timeout:
                 logger.warning(f"Search timeout after {len(results)} results")
                 break
