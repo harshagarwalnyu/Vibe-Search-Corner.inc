@@ -5,6 +5,7 @@ Implements a true Retrieval Augmented Generation system for finding places based
 import logging
 import os
 import pickle
+import re
 import time
 from typing import Dict, List, Optional
 
@@ -17,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # AI and embedding imports
 from sentence_transformers import SentenceTransformer
@@ -41,8 +42,9 @@ TEMPLATE_DIR = os.path.join(BASE_DIR, "templates")
 
 # Neighborhood mapping for query understanding
 NEIGHBORHOODS = {
-    "east village": ["east village", "alphabet city", "east side"],
-    "west village": ["west village", "greenwich village", "west side", "village"],
+    "east village": ["east village", "alphabet city"],
+    "west village": ["west village", "greenwich village"],
+    "lower east side": ["lower east side", "les"],
     "midtown": ["midtown", "times square", "herald square", "garment district"],
     "soho": ["soho", "nolita", "little italy", "south of houston"],
     "tribeca": ["tribeca", "triangle below canal"],
@@ -78,7 +80,7 @@ QUERY_EXPANSIONS = {
 # Models for API requests
 class SearchRequest(BaseModel):
     query: str
-    limit: Optional[int] = 20
+    limit: int = Field(20, ge=1, le=100)
     neighborhood: Optional[str] = None
     vibes: Optional[List[str]] = None
     match_mode: Optional[str] = "vibe" # Field: "vibe"(default) or "strict"
@@ -177,7 +179,7 @@ def get_explanation(query: str, place: Dict) -> str:
     query_lower = query.lower()
     
     # Check for neighborhood mentions
-    if neighborhood and any(hood in query_lower for hood in [neighborhood.lower(), *NEIGHBORHOODS.get(neighborhood.lower(), [])]):
+    if neighborhood and any(mentions(query_lower, hood) for hood in [neighborhood.lower(), *NEIGHBORHOODS.get(neighborhood.lower(), [])]):
         explanation = f"Located in {neighborhood}, matching your location preference"
     
     # Check for vibe matches
@@ -205,46 +207,35 @@ def get_explanation(query: str, place: Dict) -> str:
     return explanation
 
 
+def mentions(text: str, term: str) -> bool:
+    """Whole-word match, so that 'lic' does not match 'delicious'."""
+    return re.search(rf"\b{re.escape(term)}\b", text) is not None
+
+
 def extract_neighborhood(query: str) -> Optional[str]:
-    """Extract neighborhood from query"""
+    """Extract neighborhood from query; the longest mention wins"""
     query_lower = query.lower()
-    
-    # Check for direct neighborhood mentions
-    for hood, variations in NEIGHBORHOODS.items():
-        for variant in variations:
-            if variant in query_lower:
-                return hood
-    
-    return None
+    found = [
+        (len(variant), hood)
+        for hood, variations in NEIGHBORHOODS.items()
+        for variant in variations
+        if mentions(query_lower, variant)
+    ]
+    return max(found)[1] if found else None
 
 def embed_text(text: str) -> np.ndarray:
-    """Generate embedding for a text string and pad/adapt to match combined (text+image) dimension"""
+    """Embed a query and zero-pad it to the index's (text + image) dimension"""
     if not embedding_model:
-        return np.random.rand(1536).astype('float32')  # 1536 because 1024 + 512
-        
+        raise RuntimeError("No embedding model loaded")
+
     embedding = embedding_model.encode(text)
     embedding = embedding / np.linalg.norm(embedding)
 
-    # Handle different text embedding dimensions based on model
-    text_dim = embedding.shape[0]
-    
-    if text_dim == 384:  # minilm
-        # Pad with zeros for the image part (512-d)
-        padding = np.zeros(1152, dtype='float32')  # 1536 - 384 = 1152
-        combined_embedding = np.hstack([embedding, padding])
-    elif text_dim == 768:  # bge-base or mpnet
-        # Pad with zeros for the image part
-        padding = np.zeros(768, dtype='float32')  # 1536 - 768 = 768
-        combined_embedding = np.hstack([embedding, padding])
-    elif text_dim == 1024:  # bge-large
-        # Pad with zeros for the image part
-        padding = np.zeros(512, dtype='float32')  # 1536 - 1024 = 512
-        combined_embedding = np.hstack([embedding, padding])
-    else:
-        raise ValueError(f"Unexpected text embedding size {text_dim}")
-    
-    return combined_embedding.astype('float32')
-
+    if embedding.shape[0] > index.d:
+        raise ValueError(f"Text embedding size {embedding.shape[0]} exceeds index size {index.d}")
+    combined_embedding = np.zeros(index.d, dtype='float32')
+    combined_embedding[:embedding.shape[0]] = embedding
+    return combined_embedding
 
 def search_places(query: str, limit: int = 20, neighborhood_filter: Optional[str] = None, 
                  vibe_filters: Optional[List[str]] = None, match_mode: str = "vibe", timeout: float = 5.0) -> List[Dict]:
@@ -281,7 +272,8 @@ def search_places(query: str, limit: int = 20, neighborhood_filter: Optional[str
         query_embedding = query_embedding.reshape(1, -1)
         
         # Search the index
-        search_limit = min(limit * 4, len(metadata))  # Get more for filtering
+        # Score every place: filters and the lexical bonus must see all of them (~1500)
+        search_limit = len(metadata)
         distances, indices = index.search(query_embedding, search_limit)
 
         # Process results
@@ -299,7 +291,8 @@ def search_places(query: str, limit: int = 20, neighborhood_filter: Optional[str
             # --- FILTERS ---
             if neighborhood_filter:
                 place_hood = place.get('neighborhood', '').lower()
-                if neighborhood_filter.lower() not in place_hood:
+                wanted = neighborhood_filter.lower()
+                if not any(name in place_hood for name in NEIGHBORHOODS.get(wanted, [wanted])):
                     continue
 
             if vibe_filters:
@@ -354,12 +347,9 @@ def search_places(query: str, limit: int = 20, neighborhood_filter: Optional[str
 
             # --- APPEND ---
             results.append(result)
-
-            if len(results) >= limit:
-                break
         
         # Sort by score
-        results = sorted(results, key=lambda x: x['score'], reverse=True)
+        results = sorted(results, key=lambda x: x['score'], reverse=True)[:limit]
         
         return results
         
@@ -439,8 +429,7 @@ async def web_ui(request: Request):
     """Serve the web UI"""
     try:
         return templates.TemplateResponse(
-            "rag_ui.html", 
-            {"request": request, "embedding_model": EMBEDDING_MODEL}
+            request, "rag_ui.html", {"embedding_model": EMBEDDING_MODEL}
         )
     except Exception as e:
         logger.error(f"Error serving template: {e}")
