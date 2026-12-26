@@ -11,8 +11,9 @@ lighting"* against a dataset of NYC places.
 - **Sentence Transformers** (MiniLM / BGE / MPNet) — text embeddings
 - **CLIP** (`open-clip-torch`) — visual attribute extraction from place photos
 - **FAISS** — vector similarity search
-- **Ollama** (local LLM, default `llama3`) — query expansion & result explanations,
-  via `ollama_wrapper.py`. Falls back gracefully if Ollama isn't running.
+
+Query expansion and result explanations are rule-based (`rag_app.py`).
+`ollama_wrapper.py` is an Ollama client that the app does not call yet.
 
 ## Data
 
@@ -27,10 +28,6 @@ git clone https://github.com/harshagarwalnyu/Vibe-Search-Corner.inc.git
 cd Vibe-Search-Corner.inc
 pip install -r requirements.txt
 ```
-
-Optional: install and run [Ollama](https://ollama.com) locally for query
-expansion and explanations (`ollama pull llama3`). Without it, the app still
-runs using fallback logic.
 
 ## Pipeline (first-time setup)
 
@@ -83,9 +80,8 @@ python place_image_analyzer.py --vibes_report         # vibe-category report
 ## Notes
 
 - This was built quickly for a datathon — the pipeline is a linear script
-  sequence, not a package, and has no automated tests.
-- `.env` is git-ignored; if you need Ollama config overrides, create your own
-  local `.env` (see `ollama_wrapper.py` for supported settings).
+  sequence, not a package. `pytest tests/` covers the search logic only.
+- `EMBEDDING_MODEL` can be set in the environment or in a git-ignored `.env`.
 
 ## License
 

@@ -294,6 +294,11 @@
             [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl));
         }
         
+        // Place data and the query (echoed in explanations) are not trusted HTML
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+        }
+
         // Helper to format a vibe tag with appropriate styling
         function formatVibeTag(vibe) {
             // Convert format: vibe_name -> vibe-name
@@ -355,20 +360,20 @@
                     const cardHtml = `
                         <div class="card h-100">
                             ${place.image_url ? 
-                                `<img src="${place.image_url}" class="card-img-top" alt="${place.name}" 
+                                `<img src="${escapeHtml(place.image_url)}" class="card-img-top" alt="${escapeHtml(place.name)}" 
                                     onerror="this.style.display='none'">
                                 <span class="score-badge">${matchScore}% match</span>` 
                                 : ''}
                             <div class="card-body">
-                                <h5 class="card-title">${place.emoji} ${place.name}</h5>
+                                <h5 class="card-title">${escapeHtml(place.emoji)} ${escapeHtml(place.name)}</h5>
                                 <div class="d-flex align-items-center mb-2">
                                     <i class="bi bi-geo-alt me-1"></i>
-                                    <span class="location-badge">${place.neighborhood || 'New York, NY'}</span>
+                                    <span class="location-badge">${escapeHtml(place.neighborhood || 'New York, NY')}</span>
                                 </div>
-                                <p class="card-text small">${place.short_description || ''}</p>
+                                <p class="card-text small">${escapeHtml(place.short_description)}</p>
                                 ${place.explanation ? 
                                     `<div class="explanation">
-                                        <i class="bi bi-lightbulb me-1"></i> ${place.explanation}
+                                        <i class="bi bi-lightbulb me-1"></i> ${escapeHtml(place.explanation)}
                                     </div>` : ''}
                                 <div class="d-flex flex-wrap mb-2">
                                     ${place.vibe_tags?.map(tag => formatVibeTag(tag)).join('') || ''}
@@ -384,8 +389,8 @@
                                     data-bs-placement="top"
                                     data-bs-custom-class="map-popover"
                                     data-bs-html="true"
-                                    data-bs-title="${place.name}"
-                                    data-bs-content="<div><strong>Location:</strong> ${place.neighborhood || 'New York'}</div><div><strong>Match:</strong> ${matchScore}%</div>">
+                                    data-bs-title="${escapeHtml(place.name)}"
+                                    data-bs-content="<div><strong>Location:</strong> ${escapeHtml(place.neighborhood || 'New York')}</div><div><strong>Match:</strong> ${matchScore}%</div>">
                                     <i class="bi bi-info-circle"></i>
                                 </button>
                             </div>

@@ -17,3 +17,15 @@ jobs:
         run: pip install ruff
       - name: Run ruff check
         run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies (the embedding model is faked)
+        run: pip install pytest httpx fastapi jinja2 numpy faiss-cpu python-dotenv
+      - name: Run tests
+        run: pytest tests -q
