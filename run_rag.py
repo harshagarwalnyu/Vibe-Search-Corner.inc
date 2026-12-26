@@ -7,7 +7,6 @@ import argparse
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 # Default configuration
 DEFAULT_PORT = 8000
@@ -27,15 +26,17 @@ def parse_args():
 
 def check_dependencies():
     """Check if required dependencies are installed"""
-    required = [
-        "fastapi", "uvicorn", "numpy", "pandas", "faiss-cpu",
-        "sentence_transformers", "python-dotenv"
-    ]
+    # pip name -> import name
+    required = {
+        "fastapi": "fastapi", "uvicorn": "uvicorn", "numpy": "numpy", "pandas": "pandas",
+        "faiss-cpu": "faiss", "sentence-transformers": "sentence_transformers",
+        "python-dotenv": "dotenv",
+    }
     
     missing = []
-    for package in required:
+    for package, module in required.items():
         try:
-            __import__(package.replace("-", "_"))
+            __import__(module)
         except ImportError:
             missing.append(package)
     
@@ -70,15 +71,15 @@ def build_index(model_name):
     """Build the index for the specified model"""
     print(f"Building index for model '{model_name}'...")
     try:
-        # 1. Build text embeddings
-        print(f"Step 1/3: Building text embeddings for model '{model_name}'...")
+        # 1. Build image embeddings (the text step reads their visual attributes)
+        print("Step 1/3: Building image embeddings...")
+        cmd_image = [sys.executable, "ingestion/rag_index_images.py", "--use_existing"]
+        subprocess.run(cmd_image, check=True)
+
+        # 2. Build text embeddings
+        print(f"Step 2/3: Building text embeddings for model '{model_name}'...")
         cmd_text = [sys.executable, "ingestion/rag_index.py", "--model", model_name]
         subprocess.run(cmd_text, check=True)
-
-        # 2. Build image embeddings
-        print("Step 2/3: Building image embeddings...")
-        cmd_image = [sys.executable, "ingestion/rag_index_images.py"]
-        subprocess.run(cmd_image, check=True)
 
         # 3. Combine embeddings
         print("Step 3/3: Combining text + image embeddings...")
@@ -92,25 +93,10 @@ def build_index(model_name):
         print("Warning: Running without index files. Search will not work properly.")
 
 def setup_environment(args):
-    """Set up environment variables for the application"""
-    env_file = Path(".env")
-    env_vars = {}
-    
-    if env_file.exists():
-        with open(env_file, "r") as f:
-            for line in f:
-                if "=" in line and not line.startswith("#"):
-                    key, value = line.strip().split("=", 1)
-                    env_vars[key] = value
-    
-    env_vars["EMBEDDING_MODEL"] = args.embedding_model  # Important!
-    
-    with open(env_file, "w") as f:
-        for key, value in env_vars.items():
-            f.write(f"{key}={value}\n")
-    
+    """Pass the model choice to the server process without rewriting .env"""
+    os.environ["EMBEDDING_MODEL"] = args.embedding_model
     print(f"Environment configured with embedding model: {args.embedding_model}")
-    print("\n✅ Setup Complete! Launching server...") 
+    print("\n✅ Setup Complete! Launching server...")
 
 def main():
     """Main function to run the application"""
